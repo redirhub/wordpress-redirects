@@ -70,7 +70,7 @@ await page.waitForURL((url) => url.pathname.startsWith('/wp-admin/'));
 console.log('\nNot connected');
 await page.goto(`${site}/wp-admin/plugins.php`);
 check('the Plugins screen points to the connection', await page.locator('.notice a', { hasText: 'Connect' }).count() === 1);
-check('the plugin has a Settings link', await page.locator('tr[data-slug="redirhub-redirects"] .settings a').count() === 1);
+check('the plugin has a Settings link', await page.locator('tr[data-plugin="redirhub-redirects/redirhub-redirects.php"] .settings a').count() === 1);
 await page.goto(page_);
 check('the page explains what to do and asks for the rules address', await page.locator('#rh-rules-url').isVisible() && await page.locator('.rh-connect ol li').count() === 3);
 check('status: not connected', (await page.locator('.rh-pill').getAttribute('data-status')) === 'off');
