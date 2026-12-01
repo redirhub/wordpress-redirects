@@ -1,4 +1,4 @@
-=== RedirHub Redirects ===
+=== RedirHub – 301 Redirects, 404 Fixes & Short Links ===
 Contributors: redirhub
 Tags: redirect, 301 redirect, 404, url shortener, link tracking
 Requires at least: 5.9

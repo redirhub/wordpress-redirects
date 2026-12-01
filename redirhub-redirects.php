@@ -1,6 +1,6 @@
 <?php
 /**
- * Plugin Name:       RedirHub Redirects
+ * Plugin Name:       RedirHub – 301 Redirects, 404 Fixes & Short Links
  * Plugin URI:        https://github.com/redirhub/wordpress-redirects
  * Description:       Redirects and short links for all your sites in one place: keep your search rankings when URLs change and see who clicks every link. No server or DNS changes.
  * Version:           1.0.0
