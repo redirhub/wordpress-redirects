@@ -114,13 +114,20 @@ foreach ( $lines as $line ) {
 	}
 }
 
-// Reports of WordPress's own 404s wait for WP-Cron when PHP cannot release the visitor first.
-passthru( 'cd ' . escapeshellarg( __DIR__ ) . ' && docker compose exec -T cli wp cron event run --due-now >/dev/null 2>&1' );
-sleep( 2 );
-$got = array_values( array_filter( explode( "\n", (string) file_get_contents( $mock . '/control/hits' ) ) ) );
-$got = array_map( 'normalise', $got );
-sort( $got );
+// Reports of WordPress's own 404s wait for WP-Cron when PHP cannot release the visitor first
+// (mod_php). The event is queued as the request ends, so run due events until every report has
+// arrived, for up to 20 seconds, instead of once.
 sort( $expect );
+for ( $deadline = time() + 20; ; ) {
+	passthru( 'cd ' . escapeshellarg( __DIR__ ) . ' && docker compose exec -T cli wp cron event run --due-now >/dev/null 2>&1' );
+	sleep( 1 );
+	$got = array_values( array_filter( explode( "\n", (string) file_get_contents( $mock . '/control/hits' ) ) ) );
+	$got = array_map( 'normalise', $got );
+	sort( $got );
+	if ( $got === $expect || time() >= $deadline ) {
+		break;
+	}
+}
 if ( $got === $expect ) {
 	++$pass;
 	printf( "  ok   %d report lines match reports.txt\n", count( $got ) );
