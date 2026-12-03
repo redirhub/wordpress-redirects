@@ -207,7 +207,7 @@ final class Page {
 		);
 		Store::clear();
 		State::reset();
-		delete_option( Reporter::QUEUE );
+		Reporter::clear_queue();
 		wp_clear_scheduled_hook( Plugin::HOURLY );
 		wp_clear_scheduled_hook( Sync::HOOK );
 		$message = Settings::rules_url_is_constant()

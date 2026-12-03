@@ -14,17 +14,19 @@ defined( 'ABSPATH' ) || exit;
  * 404, posted with the integration key, at most 100 lines and 64 KB a request, 2 second timeout,
  * dropped on failure and never retried. The visitor never waits: lines go out after the answer
  * (Background). Where PHP cannot release the visitor first (a page of the site on mod_php), the
- * line waits in a small queue that WP-Cron sends in its own background request.
+ * lines wait in a queue that WP-Cron sends in its own background request: one option per request
+ * (QUEUE_<id>), each taken by deleting it, so a request that adds lines while WP-Cron sends the
+ * queue neither loses them nor has them sent twice.
  */
 final class Reporter {
 
 	/** The WP-Cron hook that sends the queue. */
 	const HOOK = 'redirhub_redirects_report';
 
-	/** The option of the queue. */
+	/** The options of the queue start with this: QUEUE_<id>, one per request. */
 	const QUEUE = 'redirhub_redirects_queue';
 
-	/** Lines the queue holds at most; more are dropped. */
+	/** Requests the queue holds at most; the lines of more are dropped. */
 	const MAX_QUEUE = 1000;
 
 	const MAX_LINES = 100;
@@ -82,15 +84,48 @@ final class Reporter {
 	}
 
 	/**
-	 * WP-Cron: sends the queued lines.
+	 * WP-Cron: sends the queued lines. Each entry is taken by deleting it, and only the run that
+	 * deleted it sends it.
 	 */
 	public static function send_queue(): void {
-		$queue = get_option( self::QUEUE, array() );
-		delete_option( self::QUEUE );
-		if ( ! is_array( $queue ) || empty( $queue['lines'] ) || empty( $queue['url'] ) ) {
-			return;
+		global $wpdb;
+		$by_url = array();
+		foreach ( self::queued() as $name ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- the value as stored, read with the delete that claims it.
+			$raw = $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", $name ) );
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- a claim: only the run whose delete removes the row sends it.
+			$claimed = $wpdb->delete( $wpdb->options, array( 'option_name' => $name ) );
+			wp_cache_delete( $name, 'options' );
+			$entry = maybe_unserialize( (string) $raw );
+			if ( 1 !== $claimed || ! is_array( $entry ) || empty( $entry['lines'] ) || empty( $entry['url'] ) ) {
+				continue;
+			}
+			$url            = (string) $entry['url'];
+			$by_url[ $url ] = array_merge( $by_url[ $url ] ?? array(), array_values( $entry['lines'] ) );
 		}
-		self::send( array_values( $queue['lines'] ), (string) $queue['url'] );
+		foreach ( $by_url as $url => $lines ) {
+			self::send( $lines, (string) $url );
+		}
+	}
+
+	/** Removes the queue (disconnecting). */
+	public static function clear_queue(): void {
+		foreach ( self::queued() as $name ) {
+			delete_option( $name );
+		}
+	}
+
+	/**
+	 * The queue's options, oldest first.
+	 *
+	 * @return list<string>
+	 */
+	private static function queued(): array {
+		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- the queue is a set of options found by their prefix.
+		$names = $wpdb->get_col( $wpdb->prepare( "SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE %s ORDER BY option_id", $wpdb->esc_like( self::QUEUE ) . '%' ) );
+
+		return array_map( 'strval', (array) $names );
 	}
 
 	/**
@@ -175,22 +210,27 @@ final class Reporter {
 	}
 
 	/**
-	 * Puts lines in the queue and makes sure WP-Cron sends it.
+	 * Puts this request's lines in the queue, in an option of their own, and makes sure WP-Cron
+	 * sends them.
 	 *
 	 * @param list<string> $lines The lines.
 	 * @param string       $url   The `@hits` address.
 	 */
 	private static function queue( array $lines, string $url ): void {
-		$queue = get_option( self::QUEUE, array() );
-		$queue = is_array( $queue ) && isset( $queue['lines'] ) ? $queue : array( 'lines' => array() );
-		$room  = self::MAX_QUEUE - count( $queue['lines'] );
-		if ( $room < count( $lines ) ) {
-			State::note_report( count( $lines ) - max( 0, $room ), 'queue:full' );
-			$lines = array_slice( $lines, 0, max( 0, $room ) );
+		if ( count( self::queued() ) >= self::MAX_QUEUE ) {
+			State::note_report( count( $lines ), 'queue:full' );
+
+			return;
 		}
-		$queue['lines'] = array_merge( $queue['lines'], $lines );
-		$queue['url']   = $url;
-		update_option( self::QUEUE, $queue, false );
+		add_option(
+			self::QUEUE . '_' . bin2hex( random_bytes( 8 ) ),
+			array(
+				'lines' => $lines,
+				'url'   => $url,
+			),
+			'',
+			false
+		);
 		if ( ! wp_next_scheduled( self::HOOK ) ) {
 			wp_schedule_single_event( time(), self::HOOK );
 		}
