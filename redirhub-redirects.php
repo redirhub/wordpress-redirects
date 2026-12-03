@@ -3,7 +3,7 @@
  * Plugin Name:       RedirHub – 301 Redirects, 404 Fixes & Short Links
  * Plugin URI:        https://github.com/redirhub/wordpress-redirects
  * Description:       Redirects and short links for all your sites in one place: keep your search rankings when URLs change and see who clicks every link. No server or DNS changes.
- * Version:           1.0.0
+ * Version:           1.0.1
  * Requires at least: 5.9
  * Requires PHP:      7.4
  * Author:            RedirHub
@@ -18,7 +18,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'REDIRHUB_REDIRECTS_VERSION', '1.0.0' );
+define( 'REDIRHUB_REDIRECTS_VERSION', '1.0.1' );
 define( 'REDIRHUB_REDIRECTS_FILE', __FILE__ );
 
 require __DIR__ . '/includes/autoload.php';

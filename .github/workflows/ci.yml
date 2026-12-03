@@ -4,6 +4,10 @@ on:
   push:
     branches: [main]
   pull_request:
+  # Weekly, so a new WordPress or PHP release is tested even when nothing here changed.
+  schedule:
+    - cron: '17 1 * * 1'
+  workflow_dispatch:
 
 jobs:
   unit:
@@ -11,7 +15,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        php: ['7.4', '8.0', '8.1', '8.2', '8.3', '8.4']
+        php: ['7.4', '8.0', '8.1', '8.2', '8.3', '8.4', '8.5', '8.6']
     steps:
       - uses: actions/checkout@v4
       - uses: shivammathur/setup-php@v2
@@ -53,7 +57,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        image: ['wordpress:php8.3-apache', 'wordpress:6-php7.4-apache']
+        image: ['wordpress:apache', 'wordpress:6-php7.4-apache']
     steps:
       - uses: actions/checkout@v4
       - uses: shivammathur/setup-php@v2
@@ -69,7 +73,7 @@ jobs:
       - name: Golden sample, scenarios and the admin page
         run: WP_IMAGE=${{ matrix.image }} e2e/run.sh --keep
       - name: Plugin Check (the WordPress.org review)
-        if: matrix.image == 'wordpress:php8.3-apache'
+        if: matrix.image == 'wordpress:apache'
         working-directory: e2e
         run: |
           ../bin/build-zip.sh

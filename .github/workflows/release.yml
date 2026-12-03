@@ -1,37 +1,63 @@
 name: Release
 
-# Push a tag `v1.2.3` whose version matches the plugin header, readme.txt's Stable tag and
-# REDIRHUB_REDIRECTS_VERSION: builds the zip, attaches it to a GitHub release, and deploys to the
-# WordPress.org directory (plugin files to trunk and the tag, .wordpress-org/ to assets) once the
-# repository has the secrets SVN_USERNAME and SVN_PASSWORD of the WordPress.org account.
+# Every push to main that reaches the WordPress.org directory goes through here, so merging is
+# releasing:
+# - A version (plugin header, REDIRHUB_REDIRECTS_VERSION and readme.txt's Stable tag agree) that
+#   has no tag yet is released: the zip is built, tagged v<version> with a GitHub release, and the
+#   plugin goes to trunk and tags/<version> on WordPress.org, .wordpress-org/ to its assets.
+# - Otherwise only readme.txt and .wordpress-org/ are brought up to date (a new "Tested up to",
+#   screenshots), without a new version.
+# Both need the SVN_USERNAME and SVN_PASSWORD secrets of the WordPress.org account.
 on:
   push:
-    tags: ['v*']
+    branches: [main]
+    paths: ['redirhub-redirects.php', 'readme.txt', '.wordpress-org/**', 'includes/**', 'assets/**', 'templates/**', 'languages/**', 'uninstall.php']
+  workflow_dispatch:
 
 permissions:
   contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
   release:
     runs-on: ubuntu-latest
     env:
+      SLUG: redirhub-redirects
       SVN_USERNAME: ${{ secrets.SVN_USERNAME }}
+      SVN_PASSWORD: ${{ secrets.SVN_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
-      - name: Versions agree
-        run: |
-          tag="${GITHUB_REF_NAME#v}"
-          grep -q "^ \* Version: *$tag$" redirhub-redirects.php
-          grep -q "define( 'REDIRHUB_REDIRECTS_VERSION', '$tag' );" redirhub-redirects.php
-          grep -q "^Stable tag: $tag$" readme.txt
-      - run: bin/build-zip.sh
-      - uses: softprops/action-gh-release@v2
         with:
+          fetch-depth: 0
+      - name: Version
+        id: v
+        run: |
+          version=$(sed -n "s/^ \* Version: *//p" redirhub-redirects.php)
+          grep -q "define( 'REDIRHUB_REDIRECTS_VERSION', '$version' );" redirhub-redirects.php
+          grep -q "^Stable tag: $version$" readme.txt
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then echo "new=false" >> "$GITHUB_OUTPUT"; else echo "new=true" >> "$GITHUB_OUTPUT"; fi
+      - run: bin/build-zip.sh
+      - name: GitHub release
+        if: steps.v.outputs.new == 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.v.outputs.version }}
+          target_commitish: ${{ github.sha }}
+          name: ${{ steps.v.outputs.version }}
           files: build/redirhub-redirects.zip
           generate_release_notes: true
-      - name: Deploy to WordPress.org
-        if: ${{ env.SVN_USERNAME != '' }}
-        env:
-          SVN_PASSWORD: ${{ secrets.SVN_PASSWORD }}
-          SLUG: redirhub-redirects
+      - name: New version to WordPress.org
+        if: steps.v.outputs.new == 'true' && env.SVN_USERNAME != ''
         uses: 10up/action-wordpress-plugin-deploy@stable
+        env:
+          VERSION: ${{ steps.v.outputs.version }}
+          BUILD_DIR: build/redirhub-redirects
+      - name: Readme and assets to WordPress.org
+        if: steps.v.outputs.new == 'false' && env.SVN_USERNAME != ''
+        uses: 10up/action-wordpress-plugin-asset-update@stable
+        env:
+          IGNORE_OTHER_FILES: true

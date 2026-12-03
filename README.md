@@ -55,12 +55,18 @@ WordPress.org listing.
 
 ## Release
 
-1. Raise the version in `redirhub-redirects.php` (header and `REDIRHUB_REDIRECTS_VERSION`) and
-   `readme.txt` (`Stable tag`, changelog).
-2. Push a tag `v<version>`. The release workflow builds the zip, attaches it to a GitHub release
-   and, once the repository has the `SVN_USERNAME` and `SVN_PASSWORD` secrets of the WordPress.org
-   account, deploys the plugin and the listing's assets (`.wordpress-org/`, regenerated with
-   `node bin/wporg-assets.mjs` after `e2e/run.sh`) to the directory.
+Merging to `main` is releasing (`.github/workflows/release.yml`):
+
+1. For a new version, raise it in `redirhub-redirects.php` (header and `REDIRHUB_REDIRECTS_VERSION`)
+   and `readme.txt` (`Stable tag`, changelog). The merge tags `v<version>`, attaches the zip to a
+   GitHub release and deploys the plugin and the listing's assets (`.wordpress-org/`, regenerated
+   with `node bin/wporg-assets.mjs` after `e2e/run.sh`) to the directory.
+2. A merge that leaves the version as it is only updates `readme.txt` (for example a new "Tested
+   up to") and the assets on WordPress.org. A code change therefore always comes with a new
+   version.
+
+CI runs every Monday as well, against the newest WordPress and every supported PHP, so a new
+release of either shows up as a failing check even when nothing here changed.
 
 ## Develop
 

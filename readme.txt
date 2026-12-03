@@ -4,7 +4,7 @@ Tags: redirect, 301 redirect, 404, url shortener, link tracking
 Requires at least: 5.9
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.0.0
+Stable tag: 1.0.1
 License: Apache-2.0
 License URI: https://www.apache.org/licenses/LICENSE-2.0
 
@@ -103,10 +103,17 @@ Analytics reports and link options (passwords, bot and WeChat blocking, rotating
 
 == Changelog ==
 
+= 1.0.1 =
+* Fix: on servers that run PHP as an Apache module, a 404 report could be lost, or sent twice, when it was queued while WP-Cron was sending the queue. Each page's reports now wait on their own.
+* Tested with PHP 8.5 and 8.6.
+
 = 1.0.0 =
 * First release: rules file format v1 (redirects, frame pages, catch-alls, `p` and `q`), link options (passwords, rotation, bot and WeChat blocking), analytics reports, page cache purging, admin page, Site Health test, and a one-click import of the redirects of other redirect plugins.
 
 == Upgrade Notice ==
+
+= 1.0.1 =
+Fixes 404 reports that could be lost on servers running PHP as an Apache module.
 
 = 1.0.0 =
 First release.

@@ -11,15 +11,15 @@ defined( 'WP_UNINSTALL_PLUGIN' ) || exit;
  * Removes the options (the copy of the rules included), transients and events of the current site.
  */
 function redirhub_redirects_uninstall_site() {
-	foreach ( array( 'redirhub_redirects_settings', 'redirhub_redirects_state', 'redirhub_redirects_activity', 'redirhub_redirects_copy', 'redirhub_redirects_queue', 'redirhub_redirects_turns', 'redirhub_redirects_lock' ) as $option ) {
+	foreach ( array( 'redirhub_redirects_settings', 'redirhub_redirects_state', 'redirhub_redirects_activity', 'redirhub_redirects_copy', 'redirhub_redirects_turns', 'redirhub_redirects_lock' ) as $option ) {
 		delete_option( $option );
 	}
 	foreach ( array( 'redirhub_redirects_hourly', 'redirhub_redirects_sync', 'redirhub_redirects_report' ) as $hook ) {
 		wp_clear_scheduled_hook( $hook );
 	}
 	global $wpdb;
-	// The copy's paths, and the transients of the log throttle, password attempts and the admin messages.
-	$wpdb->query( "DELETE FROM {$wpdb->options} WHERE option_name LIKE 'redirhub\\_redirects\\_paths\\_%' OR option_name LIKE '\\_transient\\_redirhub\\_%' OR option_name LIKE '\\_transient\\_timeout\\_redirhub\\_%'" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+	// The copy's paths, the report queue, and the transients of the log throttle, password attempts and the admin messages.
+	$wpdb->query( "DELETE FROM {$wpdb->options} WHERE option_name LIKE 'redirhub\\_redirects\\_paths\\_%' OR option_name LIKE 'redirhub\\_redirects\\_queue%' OR option_name LIKE '\\_transient\\_redirhub\\_%' OR option_name LIKE '\\_transient\\_timeout\\_redirhub\\_%'" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 }
 
 if ( is_multisite() ) {
