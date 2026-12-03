@@ -115,11 +115,14 @@ foreach ( $lines as $line ) {
 }
 
 // Reports of WordPress's own 404s wait for WP-Cron when PHP cannot release the visitor first
-// (mod_php). The event is queued as the request ends, so run due events until every report has
-// arrived, for up to 20 seconds, instead of once.
+// (mod_php). The event is queued as the request ends, so run it until every report has arrived,
+// for up to 20 seconds, instead of once.
 sort( $expect );
 for ( $deadline = time() + 20; ; ) {
-	passthru( 'cd ' . escapeshellarg( __DIR__ ) . ' && docker compose exec -T cli wp cron event run --due-now >/dev/null 2>&1' );
+	// The scheduled send runs here directly: the site's own WP-Cron, spawned by the test's page
+	// requests, holds the cron lock at unpredictable times, and WP-CLI 3 skips `cron event run`
+	// while it does. Only a scheduled event is run, so a queue nothing would send still fails.
+	passthru( 'cd ' . escapeshellarg( __DIR__ ) . ' && docker compose exec -T cli wp eval \'if ( wp_next_scheduled( "redirhub_redirects_report" ) ) { wp_clear_scheduled_hook( "redirhub_redirects_report" ); do_action( "redirhub_redirects_report" ); }\' >/dev/null 2>&1' );
 	sleep( 1 );
 	$got = array_values( array_filter( explode( "\n", (string) file_get_contents( $mock . '/control/hits' ) ) ) );
 	$got = array_map( 'normalise', $got );
@@ -136,7 +139,7 @@ if ( $got === $expect ) {
 	echo "  FAIL report lines differ\n    missing:\n      " . implode( "\n      ", array_diff( $expect, $got ) ) . "\n    unexpected:\n      " . implode( "\n      ", array_diff( $got, $expect ) ) . "\n";
 	// What the site still holds, so a failure in CI says where the lines stopped.
 	echo "    site:\n";
-	passthru( 'cd ' . escapeshellarg( __DIR__ ) . ' && docker compose exec -T cli sh -c \'wp --version; wp cron event list --fields=hook,next_run_gmt; wp option list --search="redirhub_redirects_queue*" --fields=option_name,option_value; wp eval "var_export(get_option(\\"redirhub_redirects_state\\"));"; wp cron event run --due-now\' 2>&1 | sed "s/^/      /"' );
+	passthru( 'cd ' . escapeshellarg( __DIR__ ) . ' && docker compose exec -T cli sh -c \'wp --version; wp cron event list --fields=hook,next_run_gmt; wp option list --search="redirhub_redirects_queue*" --fields=option_name,option_value; wp eval "var_export(get_option(\\"redirhub_redirects_state\\"));"\' 2>&1 | sed "s/^/      /"' );
 }
 
 $log = array_map( 'json_decode', array_filter( explode( "\n", (string) file_get_contents( $mock . '/control/log' ) ) ) );
