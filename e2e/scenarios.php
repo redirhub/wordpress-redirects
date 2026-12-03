@@ -101,7 +101,7 @@ $purges = trim( wp_eval( 'echo implode("|", (array) get_option("e2e_purges", [])
 check( 'with every plugin loaded (the next page WordPress renders), the new path is purged (' . $purges . ')', false !== strpos( $purges, '/fresh' ) );
 $log = mock_log();
 $downloads = array_values( array_filter( $log, function ( $e ) { return '/rules/links.txt' === $e->path; } ) );
-preg_match( '/^ \* Version: *(\S+)/m', (string) file_get_contents( dirname( __DIR__ ) . '/redirhub-redirects.php' ), $version );
+preg_match( '/^ \* Version: *(\S+)/m', (string) file_get_contents( __DIR__ . '/' . ( getenv( 'PLUGIN_DIR' ) ?: '..' ) . '/redirhub-redirects.php' ), $version );
 check( 'exactly one download (' . count( $downloads ) . '), with the plugin’s User-Agent', 1 === count( $downloads ) && 0 === strpos( $downloads[0]->ua, 'wordpress-redirects/' . $version[1] ) );
 check( 'it asked with If-None-Match', '' !== ( $downloads[0]->inm ?? '' ) );
 $state = json_decode( wp_eval( 'echo json_encode(\RedirHub\Redirects\Sync::run(true));' ) );

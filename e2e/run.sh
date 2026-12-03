@@ -3,11 +3,28 @@
 #   e2e/run.sh                     WordPress on PHP 8.3
 #   WP_IMAGE=wordpress:6-php7.4-apache e2e/run.sh   the oldest PHP the plugin supports
 #   e2e/run.sh --keep              leave the containers running afterwards
+#   PLUGIN=wporg e2e/run.sh        the version WordPress.org serves now, as users install it
+#   PLUGIN=wporg:1.2.3 e2e/run.sh  that version from WordPress.org
 # Needs Docker, PHP with curl on the host, and Node with Playwright for the admin suite.
 set -euo pipefail
 cd "$(dirname "$0")"
 keep=0; [ "${1:-}" = "--keep" ] && keep=1
 shots="${SCREENSHOTS:-$(pwd)/screenshots}"
+
+# The plugin under test: this checkout, or a package downloaded from WordPress.org.
+if [ "${PLUGIN:-}" != "" ] && [ "${PLUGIN%%:*}" = wporg ]; then
+  version="${PLUGIN#wporg}"; version="${version#:}"
+  if [ -z "$version" ]; then
+    version="$(curl -fsS 'https://api.wordpress.org/plugins/info/1.2/?action=plugin_information&request%5Bslug%5D=redirhub-redirects' | php -r 'echo json_decode(stream_get_contents(STDIN))->version;')"
+  fi
+  rm -rf .cache/released && mkdir -p .cache/released
+  curl -fsSL "https://downloads.wordpress.org/plugin/redirhub-redirects.$version.zip" -o .cache/released/plugin.zip
+  (cd .cache/released && unzip -q plugin.zip)
+  grep -q "^ \* Version: *$version$" .cache/released/redirhub-redirects/redirhub-redirects.php \
+    || { echo "The WordPress.org package does not say version $version"; exit 1; }
+  export PLUGIN_DIR=./.cache/released/redirhub-redirects
+  echo "Testing redirhub-redirects $version from WordPress.org"
+fi
 
 docker compose down -v >/dev/null 2>&1 || true
 docker compose up -d >/dev/null

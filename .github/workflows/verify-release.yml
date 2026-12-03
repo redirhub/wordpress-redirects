@@ -1,0 +1,71 @@
+name: Verify release
+
+# The plugin as users get it: after every release, and every Monday, the package WordPress.org
+# serves is downloaded, installed into a fresh WordPress and put through every e2e suite
+# (redirects and the golden sample, 404 reports, link options, rule sync, the admin page, the
+# import of other plugins' redirects), plus Plugin Check, on the newest WordPress and on the
+# oldest WordPress and PHP the plugin supports.
+on:
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+    branches: [main]
+  schedule:
+    - cron: '47 1 * * 1'
+  workflow_dispatch:
+
+jobs:
+  released:
+    name: Released package (${{ matrix.image }})
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ['wordpress:apache', 'wordpress:6-php7.4-apache']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: curl
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Playwright
+        working-directory: e2e
+        run: npm install --no-save playwright@1 && npx playwright install --with-deps chromium
+      - name: The version WordPress.org serves
+        id: v
+        run: |
+          # After a release, wait until the directory serves the version just released.
+          want=$(sed -n "s/^ \* Version: *//p" redirhub-redirects.php)
+          for _ in $(seq 1 40); do
+            have=$(curl -fsS 'https://api.wordpress.org/plugins/info/1.2/?action=plugin_information&request%5Bslug%5D=redirhub-redirects' | php -r 'echo json_decode(stream_get_contents(STDIN))->version;')
+            [ "$have" = "$want" ] && break
+            [ "${{ github.event_name }}" != workflow_run ] && break
+            sleep 30
+          done
+          echo "WordPress.org serves $have (this commit says $want)"
+          [ "$have" = "$want" ]
+          echo "version=$have" >> "$GITHUB_OUTPUT"
+      - name: Every e2e suite on the released package
+        run: PLUGIN=wporg:${{ steps.v.outputs.version }} WP_IMAGE=${{ matrix.image }} e2e/run.sh --keep
+      - name: Plugin Check on the released package
+        if: matrix.image == 'wordpress:apache'
+        working-directory: e2e
+        run: |
+          docker compose cp .cache/released/redirhub-redirects wordpress:/var/www/html/wp-content/plugins/rh-released
+          docker compose exec -T -u root wordpress chown -R www-data /var/www/html/wp-content/plugins/rh-released
+          docker compose exec -T cli wp plugin install plugin-check --activate
+          docker compose exec -T cli wp plugin check rh-released --slug=redirhub-redirects --severity=1 | tee /tmp/check.txt
+          grep -q "No errors found" /tmp/check.txt
+      - name: Screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: released-screenshots-${{ strategy.job-index }}
+          path: e2e/screenshots
+          if-no-files-found: ignore

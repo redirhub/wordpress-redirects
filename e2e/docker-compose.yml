@@ -44,7 +44,8 @@ services:
       - "promo.example.test:127.0.0.1"
       - "shop.example.test:127.0.0.1"
     volumes:
-      - ../:/var/www/html/wp-content/plugins/redirhub-redirects:ro
+      # The plugin under test: this checkout, or a package from WordPress.org (run.sh, PLUGIN=wporg).
+      - ${PLUGIN_DIR:-..}:/var/www/html/wp-content/plugins/redirhub-redirects:ro
       - ./fixtures/e2e-fixtures.php:/var/www/html/wp-content/mu-plugins/e2e-fixtures.php:ro
 
   cli:
