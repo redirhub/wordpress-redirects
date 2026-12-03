@@ -134,6 +134,9 @@ if ( $got === $expect ) {
 } else {
 	++$fail;
 	echo "  FAIL report lines differ\n    missing:\n      " . implode( "\n      ", array_diff( $expect, $got ) ) . "\n    unexpected:\n      " . implode( "\n      ", array_diff( $got, $expect ) ) . "\n";
+	// What the site still holds, so a failure in CI says where the lines stopped.
+	echo "    site:\n";
+	passthru( 'cd ' . escapeshellarg( __DIR__ ) . ' && docker compose exec -T cli sh -c \'wp --version; wp cron event list --fields=hook,next_run_gmt; wp option list --search="redirhub_redirects_queue*" --fields=option_name,option_value; wp eval "var_export(get_option(\\"redirhub_redirects_state\\"));"; wp cron event run --due-now\' 2>&1 | sed "s/^/      /"' );
 }
 
 $log = array_map( 'json_decode', array_filter( explode( "\n", (string) file_get_contents( $mock . '/control/log' ) ) ) );
