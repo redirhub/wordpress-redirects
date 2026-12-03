@@ -68,6 +68,10 @@ Merging to `main` is releasing (`.github/workflows/release.yml`):
 CI runs every Monday as well, against the newest WordPress and every supported PHP, so a new
 release of either shows up as a failing check even when nothing here changed.
 
+After every release, and every Monday, `verify-release.yml` tests the plugin as users get it: it
+downloads the package WordPress.org serves, installs it into a fresh WordPress and runs every e2e
+suite and Plugin Check on it. Locally: `PLUGIN=wporg e2e/run.sh` (or `PLUGIN=wporg:1.2.3`).
+
 ## Develop
 
 ```bash
