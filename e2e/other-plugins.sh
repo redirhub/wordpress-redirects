@@ -18,7 +18,7 @@ for plugin in "${plugins[@]}"; do
   slugs+=("$slug")
   if [ ! -d ".cache/$plugin/$slug" ]; then
     mkdir -p ".cache/$plugin"
-    curl -fsSL "https://downloads.wordpress.org/plugin/$plugin.zip" -o ".cache/$plugin.zip"
+    curl -fsSL --retry 4 --retry-all-errors --retry-delay 5 "https://downloads.wordpress.org/plugin/$plugin.zip" -o ".cache/$plugin.zip"
     unzip -q -o ".cache/$plugin.zip" -d ".cache/$plugin"
   fi
   docker compose exec -T -u root wordpress rm -rf "/var/www/html/wp-content/plugins/$slug"

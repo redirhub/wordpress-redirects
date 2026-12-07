@@ -15,10 +15,10 @@ shots="${SCREENSHOTS:-$(pwd)/screenshots}"
 if [ "${PLUGIN:-}" != "" ] && [ "${PLUGIN%%:*}" = wporg ]; then
   version="${PLUGIN#wporg}"; version="${version#:}"
   if [ -z "$version" ]; then
-    version="$(curl -fsS 'https://api.wordpress.org/plugins/info/1.2/?action=plugin_information&request%5Bslug%5D=redirhub-redirects' | php -r 'echo json_decode(stream_get_contents(STDIN))->version;')"
+    version="$(curl -fsS --retry 4 --retry-all-errors --retry-delay 5 'https://api.wordpress.org/plugins/info/1.2/?action=plugin_information&request%5Bslug%5D=redirhub-redirects' | php -r 'echo json_decode(stream_get_contents(STDIN))->version;')"
   fi
   rm -rf .cache/released && mkdir -p .cache/released
-  curl -fsSL "https://downloads.wordpress.org/plugin/redirhub-redirects.$version.zip" -o .cache/released/plugin.zip
+  curl -fsSL --retry 4 --retry-all-errors --retry-delay 5 "https://downloads.wordpress.org/plugin/redirhub-redirects.$version.zip" -o .cache/released/plugin.zip
   (cd .cache/released && unzip -q plugin.zip)
   grep -q "^ \* Version: *$version$" .cache/released/redirhub-redirects/redirhub-redirects.php \
     || { echo "The WordPress.org package does not say version $version"; exit 1; }
