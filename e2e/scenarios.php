@@ -156,9 +156,24 @@ connect( rules_file( $rules ) );
 wp_eval( 'global $wpdb; $wpdb->query("DELETE FROM {$wpdb->options} WHERE option_name LIKE \'%redirhub_pw_%\'");' );
 list( $code, $head ) = http( $wp, 'POST', 'https://links.example.test//vault', array( 'Content-Type' => 'application/x-www-form-urlencoded' ), 'password=' . rawurlencode( 'open sesame' ) );
 check( 'unlocking never sends a protocol-relative Location (' . ( $head['location'] ?? '-' ) . ')', 303 === $code && '/vault' === ( $head['location'] ?? '' ) );
-$runs = shell_exec( 'cd ' . escapeshellarg( __DIR__ ) . ' && for i in 1 2 3 4; do docker compose exec -T cli wp eval \'\RedirHub\Redirects\State::update(["fetched_at"=>0]); echo \RedirHub\Redirects\Sync::run()["status"], "\n";\' 2>/dev/null & done; wait' );
-$statuses = array_count_values( array_filter( array_map( 'trim', explode( "\n", (string) $runs ) ) ) );
-check( 'concurrent downloads: one at a time (' . json_encode( $statuses ) . ')', ( $statuses['updated'] ?? 0 ) + ( $statuses['unchanged'] ?? 0 ) >= 1 && array_sum( $statuses ) === 4 );
+// Each run's whole output, errors included, goes to a file of its own, so a run that ends without
+// a status says why.
+$dir = sys_get_temp_dir() . '/rh-concurrent-' . getmypid();
+@mkdir( $dir );
+shell_exec( 'cd ' . escapeshellarg( __DIR__ ) . ' && for i in 1 2 3 4; do docker compose exec -T cli wp eval \'\RedirHub\Redirects\State::update(["fetched_at"=>0]); echo "status:", \RedirHub\Redirects\Sync::run()["status"], "\n";\' > ' . escapeshellarg( $dir ) . '/$i 2>&1 & done; wait' );
+$statuses = array();
+$outputs  = array();
+for ( $i = 1; $i <= 4; $i++ ) {
+	$output = (string) @file_get_contents( "$dir/$i" );
+	if ( preg_match( '/^status:(\S+)$/m', $output, $m ) ) {
+		$statuses[ $m[1] ] = ( $statuses[ $m[1] ] ?? 0 ) + 1;
+	} else {
+		$outputs[] = trim( $output );
+	}
+}
+array_map( 'unlink', glob( "$dir/*" ) );
+@rmdir( $dir );
+check( 'concurrent downloads: one at a time (' . json_encode( $statuses ) . ( $outputs ? '; runs without a status said: ' . json_encode( $outputs ) : '' ) . ')', ( $statuses['updated'] ?? 0 ) + ( $statuses['unchanged'] ?? 0 ) >= 1 && array_sum( $statuses ) === 4 );
 $left = json_decode( wp_eval( 'global $wpdb; $c = get_option("redirhub_redirects_copy"); echo json_encode(["generations" => (int) $wpdb->get_var("SELECT COUNT(DISTINCT SUBSTRING(option_name, 1, 38)) FROM {$wpdb->options} WHERE option_name LIKE \'redirhub\\\\_redirects\\\\_paths\\\\_%\'"), "current" => (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->options} WHERE option_name LIKE %s", "redirhub\\_redirects\\_paths\\_" . ($c["generation"] ?? "-") . "\\_%"))]);' ) );
 check( 'and only the copy in use is kept, whole (' . json_encode( $left ) . ')', 1 === ( $left->generations ?? 0 ) && 256 === ( $left->current ?? 0 ) );
 
