@@ -67,7 +67,7 @@ final class Answer {
 	 * The check path's answer.
 	 *
 	 * @param string $host The listed hostname.
-	 * @param string $body `token=<check token> etag=<etag>`.
+	 * @param string $body `token=<check token> etag=<etag> client=<client>`.
 	 */
 	public static function check( string $host, string $body ): self {
 		$answer       = new self( self::CHECK, $host );

@@ -196,9 +196,9 @@ final class CoreTest extends TestCase {
 	}
 
 	public function test_the_check_path_needs_a_listed_hostname_and_get_or_head(): void {
-		$router = new Router( Parser::parse( self::rules( '' ), 'W/"abc"' ) );
+		$router = new Router( Parser::parse( self::rules( '' ), 'W/"abc"' ), 'wordpress-redirects/9.9.9' );
 
-		$this->assertSame( 'token=T etag=abc', $router->before( Request::from_url( 'GET', 'https://A.test/_redirhub/check' ) )->body );
+		$this->assertSame( 'token=T etag=abc client=wordpress-redirects/9.9.9', $router->before( Request::from_url( 'GET', 'https://A.test/_redirhub/check' ) )->body );
 		$this->assertNull( $router->before( Request::from_url( 'POST', 'https://a.test/_redirhub/check' ) ) );
 		$this->assertNull( $router->before( Request::from_url( 'GET', 'https://b.test/_redirhub/check' ) ) );
 	}

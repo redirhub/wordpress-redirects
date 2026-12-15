@@ -19,12 +19,15 @@ final class SpecTest extends TestCase {
 	/** Every request of the sample comes at 31/Oct/2026:19:10:00 +0000. */
 	const TIME = 1793473800;
 
+	/** The client's name, for `{client}` in the check path's body. */
+	const CLIENT = 'wordpress-redirects/9.9.9';
+
 	private static function spec( string $file ): string {
 		return (string) file_get_contents( dirname( __DIR__, 2 ) . '/spec/v1/' . $file );
 	}
 
 	private static function router(): Router {
-		return new Router( Parser::parse( self::spec( 'rules.txt' ), '"spec-v1"' ) );
+		return new Router( Parser::parse( self::spec( 'rules.txt' ), '"spec-v1"' ), self::CLIENT );
 	}
 
 	/**
@@ -96,7 +99,7 @@ final class SpecTest extends TestCase {
 		$this->assertSame( $row['outcome'], $outcome, 'outcome' );
 		$this->assertSame( (int) $row['status'], $status, 'status' );
 		$this->assertSame( $row['location'], $location, 'location' );
-		$this->assertSame( $row['body'], $body, 'body' );
+		$this->assertSame( str_replace( '{client}', self::CLIENT, $row['body'] ), $body, 'body' );
 
 		$reports = explode( "\n", rtrim( self::spec( 'reports.txt' ), "\n" ) );
 		$this->assertSame( '-' === $row['report'] ? null : $reports[ (int) $row['report'] - 1 ], $report, 'report line' );

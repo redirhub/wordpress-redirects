@@ -4,7 +4,7 @@ Tags: redirect, 301 redirect, 404, url shortener, link tracking
 Requires at least: 5.9
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.0.1
+Stable tag: 1.1.0
 License: Apache-2.0
 License URI: https://www.apache.org/licenses/LICENSE-2.0
 
@@ -44,7 +44,7 @@ This plugin connects your site to RedirHub, a service run by RedirHub:
 * It downloads your domain's rules file from the rules address you paste (about once a minute; RedirHub's server sees your server's IP address and the plugin's name and version).
 * With the integration key, it reports each redirect (and, where your domain asks for it, each "not found" page) to RedirHub's analytics: the visitor's IP address, the time, the address requested, the status, the referrer and the browser's User-Agent. No cookies or other data are sent. You can switch reports off under Tools → RedirHub.
 * Only when you press "Import into RedirHub": your browser opens the RedirHub dashboard (dash.redirhub.com) and hands it the list of redirects found in your other redirect plugins (the old address, the target, the type and the plugin's name), for you to review there. Nothing is sent otherwise.
-* RedirHub calls your site's check path (`/_redirhub/check`) to confirm the domain is yours and serves its latest rules.
+* RedirHub calls your site's check path (`/_redirhub/check`) to confirm the domain is yours and serves its latest rules; the answer also names the plugin and its version.
 
 RedirHub's [terms of service](https://www.redirhub.com/legal/terms-of-service) and [privacy policy](https://www.redirhub.com/legal/privacy-policy) apply.
 
@@ -103,6 +103,9 @@ Analytics reports and link options (passwords, bot and WeChat blocking, rotating
 
 == Changelog ==
 
+= 1.1.0 =
+* The check path's answer names the plugin and its version (`client=wordpress-redirects/1.1.0`), as its downloads and reports already do, so RedirHub can tell which plugin serves each domain.
+
 = 1.0.1 =
 * Fix: on servers that run PHP as an Apache module, a 404 report could be lost, or sent twice, when it was queued while WP-Cron was sending the queue. Each page's reports now wait on their own.
 * Tested with PHP 8.5 and 8.6.
@@ -111,6 +114,9 @@ Analytics reports and link options (passwords, bot and WeChat blocking, rotating
 * First release: rules file format v1 (redirects, frame pages, catch-alls, `p` and `q`), link options (passwords, rotation, bot and WeChat blocking), analytics reports, page cache purging, admin page, Site Health test, and a one-click import of the redirects of other redirect plugins.
 
 == Upgrade Notice ==
+
+= 1.1.0 =
+RedirHub's check now sees which version of the plugin serves your domain.
 
 = 1.0.1 =
 Fixes 404 reports that could be lost on servers running PHP as an Apache module.
