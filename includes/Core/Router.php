@@ -24,12 +24,31 @@ final class Router {
 	private $rules;
 
 	/**
+	 * The plugin's name and version, `<client>/<version>` (integration-spec, "Identifying the
+	 * client"), which the check path answers with.
+	 *
+	 * @var string
+	 */
+	private $client;
+
+	/**
 	 * Routes with a rule set.
 	 *
-	 * @param RuleSet $rules The rules in use.
+	 * @param RuleSet $rules  The rules in use.
+	 * @param string  $client The plugin's name and version.
 	 */
-	public function __construct( RuleSet $rules ) {
-		$this->rules = $rules;
+	public function __construct( RuleSet $rules, string $client ) {
+		$this->rules  = $rules;
+		$this->client = $client;
+	}
+
+	/**
+	 * The check path's body for a listed hostname: `token=<check token> etag=<etag> client=<client>`.
+	 *
+	 * @param string $host The listed hostname.
+	 */
+	public function check_body( string $host ): string {
+		return 'token=' . $this->rules->token( $host ) . ' etag=' . $this->rules->etag() . ' client=' . $this->client;
 	}
 
 	/** The rules in use. */
@@ -63,7 +82,7 @@ final class Router {
 			return null;
 		}
 		if ( $request->path === $this->rules->check_path() ) {
-			return Answer::check( $host, 'token=' . $this->rules->token( $host ) . ' etag=' . $this->rules->etag() );
+			return Answer::check( $host, $this->check_body( $host ) );
 		}
 		$rule = $this->rules->exact( $host, $request->path );
 

@@ -101,7 +101,7 @@ final class Plugin {
 		delete_option( Sync::LOCK );
 	}
 
-	/** The User-Agent of the plugin's own requests (integration-spec, "Identifying the client"). */
+	/** The plugin's name and version: the User-Agent of its own requests and the check path's `client=` (integration-spec, "Identifying the client"). */
 	public static function user_agent(): string {
 		return 'wordpress-redirects/' . REDIRHUB_REDIRECTS_VERSION;
 	}

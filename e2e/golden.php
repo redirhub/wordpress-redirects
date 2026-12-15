@@ -11,6 +11,8 @@
 $wp   = $argv[1] ?? 'http://127.0.0.1:18080';
 $mock = $argv[2] ?? 'http://127.0.0.1:18081';
 $spec = dirname( __DIR__ ) . '/spec/v1/';
+// The plugin's version, which its check path names (client=wordpress-redirects/<version>).
+$version = preg_match( "/define\\( 'REDIRHUB_REDIRECTS_VERSION', '([^']+)' \\);/", (string) file_get_contents( dirname( __DIR__ ) . '/redirhub-redirects.php' ), $m ) ? $m[1] : '';
 
 function http( string $base, string $method, string $url, array $headers = array() ): array {
 	preg_match( '#^(https?)://([^/?]*)(.*)$#', $url, $parts );
@@ -91,8 +93,9 @@ foreach ( $lines as $line ) {
 			}
 			break;
 		case 'check':
-			$want = preg_replace( '/etag=.*$/', '', $row['body'] );
-			if ( 200 !== $code || 0 !== strpos( $body, $want . 'etag=' ) || 'no-store' !== ( $head['cache-control'] ?? '' ) || 0 !== strpos( $head['content-type'] ?? '', 'text/plain' ) ) {
+			// The mock serves its own ETag: the token and the plugin's name must match.
+			$want = '/^' . preg_quote( preg_replace( '/etag=.*$/', '', $row['body'] ), '/' ) . 'etag=\\S* client=wordpress-redirects\\/' . preg_quote( $version, '/' ) . '$/';
+			if ( 200 !== $code || ! preg_match( $want, $body ) || 'no-store' !== ( $head['cache-control'] ?? '' ) || 0 !== strpos( $head['content-type'] ?? '', 'text/plain' ) ) {
 				$problems[] = "want 200 {$row['body']}, got {$code} {$body}";
 			}
 			break;

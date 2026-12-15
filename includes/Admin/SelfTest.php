@@ -10,7 +10,9 @@ namespace RedirHub\Redirects\Admin;
 defined( 'ABSPATH' ) || exit;
 
 use RedirHub\Redirects\Core\Path;
+use RedirHub\Redirects\Core\Router;
 use RedirHub\Redirects\Core\RuleSet;
+use RedirHub\Redirects\Plugin;
 use RedirHub\Redirects\Store;
 
 /**
@@ -92,7 +94,7 @@ final class SelfTest {
 		}
 		$code = (int) wp_remote_retrieve_response_code( $response );
 		$body = trim( (string) wp_remote_retrieve_body( $response ) );
-		$want = 'token=' . $rules->token( $host ) . ' etag=' . $rules->etag();
+		$want = ( new Router( $rules, Plugin::user_agent() ) )->check_body( $host );
 		if ( 200 === $code && $body === $want ) {
 			return array(
 				'ok'     => true,

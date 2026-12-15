@@ -68,7 +68,7 @@ final class Handler {
 			if ( null === $rules ) {
 				return;
 			}
-			$router  = new Router( $rules );
+			$router  = new Router( $rules, Plugin::user_agent() );
 			$request = self::request_from( self::server() );
 			$host    = $router->host( $request );
 			if ( null === $host ) {
